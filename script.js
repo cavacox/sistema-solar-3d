@@ -246,6 +246,33 @@
     'Proteu': 0.032, 'Tritão': 0.05, 'Nereida': 0.028
   };
 
+  // raios médios reais (km) - usados para dar proporções plausíveis
+  const MOON_RADII = {
+    'Lua': 1737, 'Fobos': 11.1, 'Deimos': 6.2,
+    'Io': 1821.6, 'Europa': 1560.8, 'Ganímedes': 2634.1, 'Calisto': 2410.3, 'Amalteia': 83.5,
+    'Himalia': 85, 'Elara': 43, 'Pasífae': 30,
+    'Mimas': 198.2, 'Encélado': 252.1, 'Tétis': 531.1, 'Dione': 561.4, 'Reia': 763.8,
+    'Titã': 2574.7, 'Hipérion': 135, 'Jápeto': 734.5, 'Febe': 106.5,
+    'Miranda': 235.8, 'Ariel': 578.9, 'Úmbriel': 584.7, 'Titânia': 788.9, 'Oberon': 761.4,
+    'Puck': 81, 'Sycorax': 75,
+    'Naiad': 33, 'Galatea': 88, 'Proteu': 210, 'Tritão': 1353.4, 'Nereida': 170
+  };
+
+  function moonRadius(name) {
+    return MOON_RADII[name] || 6;
+  }
+
+  function moonSize(name) {
+    if (MOON_SIZES[name]) return MOON_SIZES[name];
+    return clamp(0.016 + 0.052 * Math.pow(moonRadius(name) / 2575, 0.6), 0.014, 0.07);
+  }
+
+  const IRREGULAR_MOONS = ['Fobos', 'Deimos', 'Amalteia', 'Himalia', 'Elara', 'Pasífae', 'Hipérion', 'Febe', 'Puck', 'Sycorax', 'Naiad', 'Galatea', 'Proteu', 'Nereida'];
+
+  function isIrregularMoon(name) {
+    return IRREGULAR_MOONS.includes(name) || moonRadius(name) < 150;
+  }
+
   const STAT_KEYS = ['rotation', 'translation', 'temperature', 'mass', 'distance', 'diameter'];
   const RING_INNER = 1.12;
   const RING_OUTER = 1.6;
@@ -313,7 +340,9 @@
   }
 
   function moonsOf(planet) {
-    return (window.SOLAR_MOONS && window.SOLAR_MOONS[planet.id]) || [];
+    const all = (window.SOLAR_MOONS && window.SOLAR_MOONS[planet.id]) || [];
+    // remove as que só têm designação provisória (ex.: S2023_S_61)
+    return all.filter((name) => !/^S\d{4}/.test(name));
   }
 
   function selectPlanet(index) {
@@ -362,9 +391,9 @@
       copy.textContent = `${planet.name} não tem satélites naturais.`;
     } else {
       const resumo = moons.length === 1
-        ? `${planet.name} tem 1 satélite natural confirmado.`
-        : `${planet.name} tem ${moons.length} satélites naturais confirmados.`;
-      copy.textContent = `${resumo} Clica num nome para o destacar em 3D.`;
+        ? `${planet.name} tem 1 satélite natural.`
+        : `${planet.name} tem ${moons.length} satélites naturais com nome oficial.`;
+      copy.textContent = `${resumo} Clica num nome para o veres em 3D.`;
     }
 
     const toggle = $('#moons-toggle');
@@ -805,8 +834,8 @@
     'Tritão': { style: 'icy', base: ['#9d8f8a', '#d8cbc4'], spots: ['#7a6c66', '#e8ddd6'] },
     'Nereida': { style: 'rocky', base: ['#55514a', '#8a847a'], spots: ['#3a3732', '#a6a096'] },
     'Proteu': { style: 'rocky', base: ['#3c3a36', '#6b675f'], spots: ['#272522', '#858076'] },
-    'Fobos': { style: 'rocky', base: ['#4a3f34', '#7d6b56'], spots: ['#332a22', '#9a8468'] },
-    'Deimos': { style: 'rocky', base: ['#5a4c3d', '#8d7a62'], spots: ['#3d3329', '#a89174'] },
+    'Fobos': { style: 'rocky', base: ['#4c433a', '#8b7c6c'], spots: ['#6c5d4d', '#a99a86', '#332d27'] },
+    'Deimos': { style: 'smooth', base: ['#5a4c3f', '#93826c'], spots: ['#7a6a57', '#b0a08a'] },
     'Amalteia': { style: 'rocky', base: ['#6b3a2c', '#a56a50'], spots: ['#4c2a20', '#c08a6c'] },
     'Himalia': { style: 'rocky', base: ['#4c4842', '#7c766c'], spots: ['#332f2b', '#938c80'] },
     'Elara': { style: 'rocky', base: ['#4c4842', '#7c766c'], spots: ['#332f2b', '#938c80'] },
@@ -852,9 +881,10 @@
     return value / total;
   }
 
-  function makeMoonCanvas(name) {
-    const W = 1024;
-    const H = 512;
+  function makeMoonCanvas(name, width) {
+    const W = width || 1024;
+    const H = Math.round(W / 2);
+    const S = W / 1024;
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -919,7 +949,7 @@
     };
 
     for (let i = 0; i < 24; i++) {
-      softSpot(rand() * W, rand() * H, 40 + rand() * 170, pick(), 0.1 + rand() * 0.16, 0.5 + rand() * 0.8);
+      softSpot(rand() * W, rand() * H, (40 + rand() * 170) * S, pick(), 0.1 + rand() * 0.16, 0.5 + rand() * 0.8);
     }
 
     // 3. crateras com rebordo, sombra e ejecta
@@ -956,12 +986,15 @@
         }
       };
 
-      const craterCount = look.style === 'icy' ? 50 : 150;
+      const craterCount = look.style === 'icy' ? 50 : look.style === 'smooth' ? 35 : 150;
       for (let i = 0; i < craterCount; i++) {
         const x = rand() * W;
         const y = rand() * H;
-        const radius = 1.2 + Math.pow(rand(), 3) * (look.style === 'icy' ? 9 : 16);
+        const radius = (1.2 + Math.pow(rand(), 3) * (look.style === 'icy' ? 9 : 16)) * S;
         crater(x, y, radius);
+      }
+      if (name === 'Fobos') {
+        crater(W * 0.4, H * 0.5, 95 * S); // cratera Stickney
       }
     }
 
@@ -975,13 +1008,13 @@
         const steps = 6 + Math.floor(rand() * 12);
         for (let s = 0; s < steps; s++) {
           angle += (rand() - 0.5) * 1.1;
-          x += Math.cos(angle) * (9 + rand() * 22);
-          y += Math.sin(angle) * (9 + rand() * 22);
+          x += Math.cos(angle) * (9 + rand() * 22) * S;
+          y += Math.sin(angle) * (9 + rand() * 22) * S;
           points.push([x, y]);
         }
         ctx.globalAlpha = 0.14 + rand() * 0.24;
         ctx.strokeStyle = spots[0];
-        ctx.lineWidth = 0.7 + rand() * 1.6;
+        ctx.lineWidth = Math.max(0.5, (0.7 + rand() * 1.6) * S);
         ctx.beginPath();
         points.forEach(([px, py], idx) => {
           if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -992,7 +1025,8 @@
         ctx.lineWidth = 0.6;
         ctx.beginPath();
         points.forEach(([px, py], idx) => {
-          if (idx === 0) ctx.moveTo(px + 1.6, py + 1.6); else ctx.lineTo(px + 1.6, py + 1.6);
+          const off = 1.6 * S;
+          if (idx === 0) ctx.moveTo(px + off, py + off); else ctx.lineTo(px + off, py + off);
         });
         ctx.stroke();
       }
@@ -1004,7 +1038,7 @@
       for (let i = 0; i < 70; i++) {
         const x = rand() * W;
         const y = rand() * H;
-        const radius = 4 + Math.pow(rand(), 2) * 30;
+        const radius = (4 + Math.pow(rand(), 2) * 30) * S;
         softSpot(x, y, radius, pick(), 0.3 + rand() * 0.4, 0.55 + rand() * 0.7);
         if (rand() < 0.5) {
           ctx.fillStyle = 'rgba(28,18,8,0.35)';
@@ -1018,7 +1052,7 @@
     // 6. atmosfera espessa (Titã)
     if (look.style === 'haze') {
       for (let i = 0; i < 45; i++) {
-        softSpot(rand() * W, rand() * H, 80 + rand() * 220, pick(), 0.05 + rand() * 0.07, 0.07 + rand() * 0.1);
+        softSpot(rand() * W, rand() * H, (80 + rand() * 220) * S, pick(), 0.05 + rand() * 0.07, 0.07 + rand() * 0.1);
       }
     }
 
@@ -1033,30 +1067,47 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 8. grão fino
-    for (let i = 0; i < 9000; i++) {
+    // 8. sulcos de Fobos
+    if (name === 'Fobos') {
+      ctx.strokeStyle = 'rgba(30,26,22,0.3)';
+      for (let i = 0; i < 14; i++) {
+        ctx.lineWidth = Math.max(0.6, (1 + rand() * 2) * S);
+        ctx.beginPath();
+        const yBase = H * (0.34 + i * 0.022 + rand() * 0.02);
+        for (let x = 0; x <= W; x += 8 * S) {
+          const yy = yBase + Math.sin(x * 0.01 + i) * 6 * S;
+          if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // 9. grão fino
+    const grain = Math.round(9000 * S * S);
+    for (let i = 0; i < grain; i++) {
       ctx.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
       ctx.beginPath();
-      ctx.arc(rand() * W, rand() * H, 0.4 + rand() * 1.2, 0, Math.PI * 2);
+      ctx.arc(rand() * W, rand() * H, Math.max(0.4, (0.4 + rand() * 1.2) * S), 0, Math.PI * 2);
       ctx.fill();
     }
 
     return canvas;
   }
 
-  function getMoonTexture(name) {
-    if (moonTextureCache.has(name)) return moonTextureCache.get(name);
+  function getMoonTexture(name, quality) {
+    const key = name + ':' + (quality || 'hi');
+    if (moonTextureCache.has(key)) return moonTextureCache.get(key);
     let texture;
     const uri = name === 'Lua' && window.SOLAR_TEXTURES && window.SOLAR_TEXTURES.lua;
     if (uri) {
       texture = new THREE.TextureLoader().load(uri);
     } else {
-      texture = new THREE.CanvasTexture(makeMoonCanvas(name));
+      texture = new THREE.CanvasTexture(makeMoonCanvas(name, quality === 'lo' ? 256 : 1024));
       texture.wrapS = THREE.RepeatWrapping;
     }
     texture.encoding = THREE.sRGBEncoding;
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    moonTextureCache.set(name, texture);
+    moonTextureCache.set(key, texture);
     return texture;
   }
 
@@ -1075,8 +1126,39 @@
   let moonTime = 0;
   let spinSpeed = 0.2;
   let targetScale = 1;
+  let sphereGeometry = null;
   const textureCache = new Map();
   const moonGeometry = typeof THREE !== 'undefined' ? new THREE.SphereGeometry(1, 24, 18) : null;
+  const irregularGeometryCache = new Map();
+
+  function getMoonGeometry(name) {
+    if (!isIrregularMoon(name)) return moonGeometry;
+    if (irregularGeometryCache.has(name)) return irregularGeometryCache.get(name);
+
+    const seed = hashString('forma-' + name);
+    const rand = mulberry32(seed);
+    const geometry = new THREE.IcosahedronGeometry(1, 3);
+    const attribute = geometry.attributes.position;
+    const vertex = new THREE.Vector3();
+    const shape = [1, 0.76 + rand() * 0.2, 0.6 + rand() * 0.22];
+
+    for (let i = 0; i < attribute.count; i++) {
+      vertex.fromBufferAttribute(attribute, i).normalize();
+      const lump =
+        0.82 +
+        0.12 * Math.sin(vertex.x * 2.7 + seed) * Math.cos(vertex.y * 3.1 - seed * 0.13) +
+        0.08 * Math.sin(vertex.z * 3.9 + seed * 0.7) * Math.cos(vertex.x * 2.9 + seed * 0.3) +
+        0.05 * Math.sin((vertex.x + vertex.y + vertex.z) * 5.7 + seed);
+      vertex.multiplyScalar(lump);
+      vertex.x *= shape[0];
+      vertex.y *= shape[1];
+      vertex.z *= shape[2];
+      attribute.setXYZ(i, vertex.x, vertex.y, vertex.z);
+    }
+    geometry.computeVertexNormals();
+    irregularGeometryCache.set(name, geometry);
+    return geometry;
+  }
 
   const orbit = {
     theta: 0.7,
@@ -1333,13 +1415,13 @@
     const rand = mulberry32(hashString(planet.id + '-luas'));
 
     wanted.forEach((name, i) => {
-      const size = MOON_SIZES[name] || 0.035;
+      const size = moonSize(name);
       const material = new THREE.MeshStandardMaterial({
-        color: new THREE.Color().setHSL(0.09, 0.04 + rand() * 0.08, 0.42 + rand() * 0.25),
+        map: getMoonTexture(name, 'lo'),
         roughness: 1,
         metalness: 0
       });
-      const mesh = new THREE.Mesh(moonGeometry, material);
+      const mesh = new THREE.Mesh(getMoonGeometry(name), material);
       mesh.scale.setScalar(size);
       mesh.userData = {
         name,
@@ -1389,7 +1471,8 @@
     $('#moon-view-name').textContent = name;
     $('#moon-view-note').textContent = name === 'Lua' ? 'Textura real da Lua' : 'Superfície ilustrativa';
 
-    planetMesh.material.map = getMoonTexture(name);
+    planetMesh.geometry = isIrregularMoon(name) ? getMoonGeometry(name) : sphereGeometry;
+    planetMesh.material.map = getMoonTexture(name, 'hi');
     planetMesh.material.needsUpdate = true;
     planetGroup.rotation.z = 0;
     ringMesh.visible = false;
@@ -1457,8 +1540,9 @@
     planetGroup = new THREE.Group();
     scene.add(planetGroup);
 
+    sphereGeometry = new THREE.SphereGeometry(1, 96, 64);
     planetMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 96, 64),
+      sphereGeometry,
       new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0.02 })
     );
     planetGroup.add(planetMesh);
@@ -1508,6 +1592,7 @@
 
   function update3D(planet) {
     if (!planetMesh) return;
+    if (sphereGeometry) planetMesh.geometry = sphereGeometry;
     planetMesh.material.map = getTexture(planet);
     planetMesh.material.needsUpdate = true;
     targetScale = planet.scale;
@@ -1577,7 +1662,8 @@
         return {
           name: moon.userData.name,
           x: Math.round((projected.x + 1) / 2 * 1000) / 1000,
-          y: Math.round((1 - projected.y) / 2 * 1000) / 1000
+          y: Math.round((1 - projected.y) / 2 * 1000) / 1000,
+          vertices: moon.geometry.attributes.position.count
         };
       });
     }
