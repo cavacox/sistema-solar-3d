@@ -195,14 +195,14 @@
       { name: 'Tebe', note: 'O anel mais exterior e ténue de Júpiter.' }
     ],
     saturno: [
-      { name: 'Anel D', note: 'O mais interior de todos, muito ténue.' },
-      { name: 'Anel C', note: 'Ténue, entre os anéis D e B.' },
-      { name: 'Anel B', note: 'O mais largo e brilhante de Saturno.' },
-      { name: 'Divisão de Cassini', note: 'A grande fenda entre os anéis B e A.' },
-      { name: 'Anel A', note: 'Contém a Divisão de Encke, uma fenda estreita.' },
-      { name: 'Anel F', note: 'Estreito, ondulado e com pequenas estruturas.' },
-      { name: 'Anel G', note: 'Anel ténue de poeiras, além do F.' },
-      { name: 'Anel E', note: 'Enorme e difuso, o mais exterior dos anéis principais.' }
+      { name: 'Anel D', note: 'O mais interior de todos, muito ténue.', radii: [1.10, 1.16, 0.18] },
+      { name: 'Anel C', note: 'Ténue, entre os anéis D e B.', radii: [1.16, 1.30, 0.32] },
+      { name: 'Anel B', note: 'O mais largo e brilhante de Saturno.', radii: [1.30, 1.48, 0.8] },
+      { name: 'Divisão de Cassini', note: 'A grande fenda entre os anéis B e A.', radii: [1.48, 1.51, 0.06] },
+      { name: 'Anel A', note: 'Contém a Divisão de Encke, uma fenda estreita.', radii: [1.51, 1.63, 0.5] },
+      { name: 'Anel F', note: 'Estreito, ondulado e com pequenas estruturas.', radii: [1.67, 1.69, 0.4] },
+      { name: 'Anel G', note: 'Anel ténue de poeiras, além do F.', radii: [1.73, 1.77, 0.16] },
+      { name: 'Anel E', note: 'Enorme e difuso, o mais exterior dos anéis principais.', radii: [1.80, 1.90, 0.08] }
     ],
     urano: [
       { name: 'Anel 6', note: 'Anel fino e escuro.' },
@@ -458,10 +458,21 @@
     const rings = RINGS[planet.id] || [];
     $('#rings-planet').textContent = planet.name;
     $('#rings-count').textContent = rings.length;
-    ringIndex = 0;
+    ringIndex = -1; // -1 = todos os anéis
 
     const chips = $('#ring-chips');
     chips.innerHTML = '';
+    if (rings.length) {
+      const all = document.createElement('button');
+      all.type = 'button';
+      all.className = 'ring-chip';
+      all.textContent = 'Todos';
+      all.addEventListener('click', () => {
+        ringIndex = -1;
+        updateRingView(planet);
+      });
+      chips.appendChild(all);
+    }
     rings.forEach((ring, i) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -489,6 +500,11 @@
       noteEl.textContent = `${planet.name} não tem sistema de anéis.`;
       prev.disabled = true;
       next.disabled = true;
+    } else if (ringIndex < 0) {
+      nameEl.textContent = 'Todos os anéis';
+      noteEl.textContent = 'Usa as setas ou clica num anel para o isolar no 3D.';
+      prev.disabled = false;
+      next.disabled = false;
     } else {
       ringIndex = (ringIndex + rings.length) % rings.length;
       nameEl.textContent = rings[ringIndex].name;
@@ -498,17 +514,26 @@
     }
 
     document.querySelectorAll('.ring-chip').forEach((chip, i) => {
-      chip.classList.toggle('active', rings.length > 0 && i === ringIndex);
+      const ativo = rings.length > 0 && ((ringIndex < 0 && i === 0) || (ringIndex >= 0 && i === ringIndex + 1));
+      chip.classList.toggle('active', ativo);
     });
+
+    if (!rings.length) return;
+    if (ringIndex < 0) showAllRings();
+    else showRingDetail(planet, rings[ringIndex]);
   }
 
   $('#ring-prev').addEventListener('click', () => {
-    ringIndex -= 1;
+    const total = (RINGS[currentPlanet.id] || []).length;
+    if (!total) return;
+    ringIndex = ringIndex < 0 ? total - 1 : ringIndex - 1;
     updateRingView(currentPlanet);
   });
 
   $('#ring-next').addEventListener('click', () => {
-    ringIndex += 1;
+    const total = (RINGS[currentPlanet.id] || []).length;
+    if (!total) return;
+    ringIndex = ringIndex < 0 ? 0 : ringIndex + 1;
     updateRingView(currentPlanet);
   });
 
@@ -1120,6 +1145,7 @@
   let planetGroup = null;
   let planetMesh = null;
   let ringMesh = null;
+  let ringDetailMesh = null;
   let glowSprite = null;
   let moonGroup = null;
   let moonHits = [];
@@ -1476,6 +1502,7 @@
     planetMesh.material.needsUpdate = true;
     planetGroup.rotation.z = 0;
     ringMesh.visible = false;
+    if (ringDetailMesh) ringDetailMesh.visible = false;
     if (moonGroup) moonGroup.visible = false;
     glowSprite.material.color.set('#8f9bb3');
     glowSprite.scale.set(3, 3, 1);
@@ -1487,6 +1514,94 @@
     if (!moonViewName) return;
     exitMoonViewUI();
     update3D(currentPlanet);
+  }
+
+  const RING_COLORS = {
+    jupiter: '#b7a99a',
+    saturno: '#e8d7ae',
+    urano: '#a9c3c8',
+    neptuno: '#93a6cc'
+  };
+
+  function ringRadii(planet, ring, index, total) {
+    if (ring.radii) return ring.radii;
+    const start = 1.12;
+    const end = 1.42;
+    const step = (end - start) / Math.max(1, total);
+    const inner = start + index * step;
+    return [inner, inner + step * 0.72, 0.22];
+  }
+
+  function makeRingBandCanvas(inner, outer, color, alpha) {
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerPx = size / 2 - 2;
+    const innerPx = outerPx * (inner / outer);
+
+    for (let r = innerPx; r < outerPx; r += 0.6) {
+      const t = (r - innerPx) / (outerPx - innerPx);
+      let a = alpha * (0.55 + 0.45 * Math.abs(Math.sin(t * Math.PI * 7 + 0.7)) * (0.6 + 0.4 * Math.sin(t * 33)));
+      if (t < 0.05) a *= t / 0.05;
+      if (t > 0.95) a *= (1 - t) / 0.05;
+      ctx.strokeStyle = hexToRgba(color, a);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    return canvas;
+  }
+
+  function clearRingDetail() {
+    if (!ringDetailMesh) return;
+    planetGroup.remove(ringDetailMesh);
+    ringDetailMesh.geometry.dispose();
+    if (ringDetailMesh.material.map) ringDetailMesh.material.map.dispose();
+    ringDetailMesh.material.dispose();
+    ringDetailMesh = null;
+  }
+
+  function showRingDetail(planet, ring) {
+    if (!planetGroup || !renderer) return;
+    clearRingDetail();
+    const rings = RINGS[planet.id] || [];
+    const index = rings.indexOf(ring);
+    const radii = ringRadii(planet, ring, index, rings.length);
+    const texture = new THREE.CanvasTexture(
+      makeRingBandCanvas(radii[0], radii[1], RING_COLORS[planet.id] || '#d8ccb0', radii[2])
+    );
+    texture.encoding = THREE.sRGBEncoding;
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+    ringDetailMesh = new THREE.Mesh(
+      new THREE.RingGeometry(radii[0], radii[1], 160, 1),
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ringDetailMesh.rotation.x = -Math.PI / 2;
+    planetGroup.add(ringDetailMesh);
+
+    if (ringMesh) ringMesh.visible = false;
+    if (moonGroup) moonGroup.visible = false;
+
+    const label = $('#selection-label');
+    if (label) {
+      label.textContent = `${ring.name} · ${planet.name}`;
+      pulse(label);
+    }
+  }
+
+  function showAllRings() {
+    if (!planetGroup) return;
+    clearRingDetail();
+    if (ringMesh) ringMesh.visible = !!currentPlanet.rings;
+    if (moonGroup) moonGroup.visible = true;
+    const label = $('#selection-label');
+    if (label) label.textContent = 'Clica no planeta ou numa lua para ver o nome';
   }
 
   function initThree() {
@@ -1598,10 +1713,12 @@
     targetScale = planet.scale;
     spinSpeed = planet.spin;
     planetGroup.rotation.z = planet.tilt * Math.PI / 180;
-    ringMesh.visible = planet.rings;
+    const isolado = ringIndex >= 0;
+    ringMesh.visible = planet.rings && !isolado;
+    if (ringDetailMesh) ringDetailMesh.visible = isolado;
     glowSprite.material.color.set(planet.color);
     glowSprite.scale.set(3.2 * planet.scale, 3.2 * planet.scale, 1);
-    if (moonGroup) moonGroup.visible = true;
+    if (moonGroup) moonGroup.visible = !isolado;
     buildMoons(planet);
   }
 
@@ -1653,6 +1770,7 @@
     get current() { return currentPlanet; },
     get moons() { return moonsOf(currentPlanet); },
     get moonView() { return moonViewName; },
+    get ring() { return ringIndex; },
     get moons3D() {
       if (!moonGroup || !camera) return [];
       const vec = new THREE.Vector3();
