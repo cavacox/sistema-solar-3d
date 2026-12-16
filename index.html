@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Explorador interativo do Sistema Solar: dados de todos os planetas, satélites e anéis, com modelos 3D que podes girar com o rato.">
+  <title>Explorador de Planetas · Sistema Solar em 3D</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-glow" aria-hidden="true"></div>
+
+  <header class="hero-header">
+    <p class="eyebrow">Enciclopédia interativa · 8 planetas</p>
+    <h1>O Sistema Solar <span>em 3D</span></h1>
+    <p class="lede">Escolhe um planeta, gira o modelo com o rato e explora os seus números, satélites e anéis num só sítio.</p>
+  </header>
+
+  <nav class="planet-tabs" id="planet-tabs" aria-label="Escolher planeta"></nav>
+
+  <main class="layout">
+    <section class="explorer">
+      <aside class="info-panel" aria-label="Informações do planeta">
+        <span class="planet-badge" id="planet-type">Planeta rochoso</span>
+        <h2 class="info-name" id="planet-name">Terra</h2>
+
+        <div class="stat-list" id="stats" aria-live="polite">
+          <article class="stat-row">
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                <path d="M21 3v6h-6"/>
+              </svg>
+            </span>
+            <div class="stat-body">
+              <h3>Período de rotação</h3>
+              <p class="stat-value" id="stat-rotation">—</p>
+              <p class="stat-note" id="note-rotation"></p>
+            </div>
+          </article>
+
+          <article class="stat-row">
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <ellipse cx="12" cy="12" rx="10" ry="5.4" transform="rotate(-18 12 12)"/>
+                <circle cx="21" cy="8" r="1.6" fill="currentColor" stroke="none"/>
+              </svg>
+            </span>
+            <div class="stat-body">
+              <h3>Período de translação</h3>
+              <p class="stat-value" id="stat-translation">—</p>
+              <p class="stat-note" id="note-translation"></p>
+            </div>
+          </article>
+
+          <article class="stat-row">
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 4.5a2 2 0 0 1 4 0v8.8a4 4 0 1 1-4 0Z"/>
+                <path d="M12 8.5v6"/>
+                <path d="M8 6h1.5M8 10h1.5"/>
+              </svg>
+            </span>
+            <div class="stat-body">
+              <h3>Temperatura média</h3>
+              <p class="stat-value" id="stat-temperature">—</p>
+              <p class="stat-note" id="note-temperature"></p>
+            </div>
+          </article>
+
+          <article class="stat-row">
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 4v15"/>
+                <path d="M5 7.5h14"/>
+                <path d="M5 7.5 2 14a3.6 3.6 0 0 0 6 0Z"/>
+                <path d="M19 7.5 22 14a3.6 3.6 0 0 1-6 0Z"/>
+                <path d="M8.5 19h7"/>
+              </svg>
+            </span>
+            <div class="stat-body">
+              <h3>Massa relativa à Terra</h3>
+              <p class="stat-value" id="stat-mass">—</p>
+              <p class="stat-note" id="note-mass"></p>
+            </div>
+          </article>
+
+          <article class="stat-row">
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>
+              </svg>
+            </span>
+            <div class="stat-body">
+              <h3>Distância média ao Sol</h3>
+              <p class="stat-value" id="stat-distance">—</p>
+              <p class="stat-note" id="note-distance"></p>
+            </div>
+          </article>
+
+          <article class="stat-row">
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 12h16"/>
+                <path d="M8 8l-4 4 4 4"/>
+                <path d="M16 8l4 4-4 4"/>
+              </svg>
+            </span>
+            <div class="stat-body">
+              <h3>Diâmetro equatorial</h3>
+              <p class="stat-value" id="stat-diameter">—</p>
+              <p class="stat-note" id="note-diameter"></p>
+            </div>
+          </article>
+        </div>
+      </aside>
+
+      <section class="stage" aria-label="Modelo 3D do planeta">
+        <div class="stage-canvas" id="canvas-wrap"></div>
+        <span class="stage-badge">3D</span>
+        <p class="stage-selection" id="selection-label" aria-live="polite">Clica no planeta ou numa lua para ver o nome</p>
+        <p class="stage-hint">Arrasta para girar · roda do rato para aproximar</p>
+        <div class="moon-view-bar" id="moon-view-bar" hidden>
+          <button class="moon-back" id="moon-back" type="button">‹ Voltar ao planeta</button>
+          <span class="moon-view-name" id="moon-view-name">Lua</span>
+          <span class="moon-view-note" id="moon-view-note">Textura real da Lua</span>
+        </div>
+      </section>
+    </section>
+
+    <section class="extras">
+      <article class="panel" aria-labelledby="moons-title">
+        <div class="panel-head">
+          <div>
+            <p class="panel-kicker">Satélites naturais</p>
+            <h2 id="moons-title">Luas de <span id="moons-planet">Terra</span></h2>
+          </div>
+          <span class="panel-count" id="moons-count">1</span>
+        </div>
+        <p class="panel-copy" id="moons-copy"></p>
+        <button class="reveal-btn" id="moons-toggle" type="button" aria-expanded="false" aria-controls="moons-box">
+          <span id="moons-toggle-label">Mostrar os nomes</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </button>
+        <div class="moons-box" id="moons-box" hidden>
+          <input class="moons-filter" id="moons-filter" type="search" placeholder="Filtrar por nome…" aria-label="Filtrar satélites">
+          <ul class="moons-list" id="moons-list"></ul>
+        </div>
+      </article>
+
+      <article class="panel" aria-labelledby="rings-title">
+        <div class="panel-head">
+          <div>
+            <p class="panel-kicker">Sistema de anéis</p>
+            <h2 id="rings-title">Anéis de <span id="rings-planet">Terra</span></h2>
+          </div>
+          <span class="panel-count" id="rings-count">0</span>
+        </div>
+        <div class="ring-viewer">
+          <button class="ring-arrow" id="ring-prev" type="button" aria-label="Anel anterior">‹</button>
+          <div class="ring-display" aria-live="polite">
+            <p class="ring-name" id="ring-name">Sem anéis</p>
+            <p class="ring-note" id="ring-note"></p>
+          </div>
+          <button class="ring-arrow" id="ring-next" type="button" aria-label="Anel seguinte">›</button>
+        </div>
+        <div class="ring-chips" id="ring-chips"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Modelo 3D interativo · Tamanhos e distâncias não estão à escala · Valores médios aproximados</p>
+    <p class="credits">Texturas: Solar System Scope (CC BY 4.0) · Satélites: JPL/NASA</p>
+  </footer>
+
+  <script src="three.min.js"></script>
+  <script src="textures.js"></script>
+  <script src="moons.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
