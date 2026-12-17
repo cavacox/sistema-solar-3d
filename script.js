@@ -227,6 +227,65 @@
     ]
   };
 
+  const PLANET_DETAILS = {
+    mercurio: {
+      estrutura: 'Núcleo metálico enorme (cerca de 85% do raio), manto fino e crosta rochosa.',
+      superficie: 'Cheia de crateras, com escarpas e planícies vulcânicas; quase sem proteção atmosférica.',
+      atmosfera: 'Exosfera muito ténue de oxigénio, sódio e hidrogénio.',
+      magnetosfera: 'Campo magnético fraco (≈1% do terrestre), pequeno e assimétrico.'
+    },
+    venus: {
+      estrutura: 'Núcleo de ferro, manto rochoso espesso e crosta basáltica.',
+      superficie: 'Vulcões, planaltos e planícies basálticas; 464 °C e pressão 92× a da Terra.',
+      atmosfera: 'Muito densa: 96% dióxido de carbono e nuvens de ácido sulfúrico; efeito de estufa extremo.',
+      magnetosfera: 'Não tem campo magnético próprio; o vento solar forma uma cauda magnética induzida.'
+    },
+    terra: {
+      estrutura: 'Núcleo interno sólido, núcleo externo líquido, manto e crosta.',
+      superficie: '71% oceanos e 29% continentes, com crosta dividida em placas tectónicas.',
+      atmosfera: '78% azoto e 21% oxigénio; protege a vida e regula a temperatura.',
+      magnetosfera: 'Campo dipolar forte, gerado pelo núcleo líquido, que desvia o vento solar.'
+    },
+    marte: {
+      estrutura: 'Núcleo de ferro e níquel, manto rochoso e crosta espessa.',
+      superficie: 'Desertos de óxido de ferro, vulcões como o Olympus Mons e o canhão Valles Marineris.',
+      atmosfera: 'Muito ténue: 95% dióxido de carbono, com menos de 1% da pressão terrestre.',
+      magnetosfera: 'Sem campo magnético global; partes da crosta antiga continuam magnetizadas.'
+    },
+    jupiter: {
+      estrutura: 'Núcleo rochoso denso, hidrogénio metálico líquido e manto de hidrogénio.',
+      superficie: 'Não tem superfície sólida: nuvens em faixas e a Grande Mancha Vermelha.',
+      atmosfera: 'Cerca de 90% hidrogénio e 10% hélio, com amónia e água nas nuvens.',
+      magnetosfera: 'A maior do Sistema Solar, milhares de vezes mais forte que a da Terra.'
+    },
+    saturno: {
+      estrutura: 'Núcleo rochoso, hidrogénio metálico e hélio; é o menos denso dos planetas.',
+      superficie: 'Não tem superfície sólida: faixas de nuvens douradas e o grande sistema de anéis.',
+      atmosfera: '96% hidrogénio e 3% hélio, com ventos muito rápidos.',
+      magnetosfera: 'Campo magnético quase alinhado com o eixo de rotação e auroras nos polos.'
+    },
+    urano: {
+      estrutura: 'Núcleo rochoso, manto gelado de água, amónia e metano, e atmosfera de hidrogénio.',
+      superficie: 'Não tem superfície sólida; o metano nas nuvens dá-lhe a cor azul-esverdeada.',
+      atmosfera: '83% hidrogénio, 15% hélio e metano; tem a atmosfera mais fria do Sistema Solar.',
+      magnetosfera: 'Campo inclinado cerca de 59° em relação ao eixo de rotação, o que é muito invulgar.'
+    },
+    neptuno: {
+      estrutura: 'Núcleo rochoso e manto gelado, semelhante ao de Úrano.',
+      superficie: 'Não tem superfície sólida; azul intenso com manchas escuras e nuvens brancas.',
+      atmosfera: '80% hidrogénio, 19% hélio e metano; ventos até 2 100 km/h.',
+      magnetosfera: 'Campo fortemente inclinado em relação ao eixo, com auroras já detetadas.'
+    }
+  };
+
+  const DETAIL_TOPICS = [
+    { id: 'estrutura', label: 'Estrutura' },
+    { id: 'superficie', label: 'Superfície' },
+    { id: 'atmosfera', label: 'Atmosfera' },
+    { id: 'magnetosfera', label: 'Magnetosfera' }
+  ];
+  let activeDetail = 0;
+
   const MOON_SETS = {
     mercurio: [],
     venus: [],
@@ -327,6 +386,21 @@
     return button;
   });
 
+  const detailTabsEl = $('#details-tabs');
+  const detailButtons = DETAIL_TOPICS.map((topic, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'detail-tab';
+    button.setAttribute('role', 'tab');
+    button.textContent = topic.label;
+    button.addEventListener('click', () => {
+      activeDetail = index;
+      updateDetails(currentPlanet);
+    });
+    detailTabsEl.appendChild(button);
+    return button;
+  });
+
   let currentIndex = 2; // começa na Terra
   let currentPlanet = PLANETS[currentIndex];
   let ringIndex = 0;
@@ -376,7 +450,19 @@
 
     renderMoons(planet);
     renderRings(planet);
+    updateDetails(planet);
     update3D(planet);
+  }
+
+  function updateDetails(planet) {
+    const info = PLANET_DETAILS[planet.id] || {};
+    $('#details-planet').textContent = planet.name;
+    detailButtons.forEach((button, index) => {
+      button.setAttribute('aria-selected', index === activeDetail ? 'true' : 'false');
+    });
+    const textEl = $('#details-text');
+    textEl.textContent = info[DETAIL_TOPICS[activeDetail].id] || 'Sem informação disponível.';
+    pulse(textEl);
   }
 
   /* ---- satélites ---- */
