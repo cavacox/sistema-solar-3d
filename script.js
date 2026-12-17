@@ -846,7 +846,7 @@
     'Tétis': { style: 'icy', base: ['#b9b6ae', '#e6e2d9'], spots: ['#8f8b83', '#f2efe8'] },
     'Dione': { style: 'icy', base: ['#a8a49b', '#dcd8ce'], spots: ['#7c786f', '#efece4'] },
     'Reia': { style: 'icy', base: ['#b0aca3', '#e2ded5'], spots: ['#85817a', '#f2efe8'] },
-    'Hipérion': { style: 'rocky', base: ['#7a6340', '#c2a56b'], spots: ['#5e4a2d', '#dcc28c'] },
+    'Hipérion': { style: 'spongy', base: ['#7a6340', '#c2a56b'], spots: ['#5e4a2d', '#dcc28c'] },
     'Jápeto': { style: 'two-tone', base: ['#2e2923', '#cdc4b4'], spots: ['#4a4238', '#e8e2d6'] },
     'Febe': { style: 'rocky', base: ['#423d37', '#7a7268'], spots: ['#2b2723', '#948b7f'] },
     'Miranda': { style: 'icy', base: ['#8f8b84', '#d6d2c9'], spots: ['#6a665f', '#eeeae2'] },
@@ -856,7 +856,7 @@
     'Oberon': { style: 'rocky', base: ['#6f685e', '#a89f92'], spots: ['#544d44', '#c3baac'] },
     'Puck': { style: 'rocky', base: ['#4a453f', '#837c71'], spots: ['#2f2b27', '#a0988c'] },
     'Sycorax': { style: 'rocky', base: ['#4a322a', '#7d5a4a'], spots: ['#331f19', '#9a7160'] },
-    'Tritão': { style: 'icy', base: ['#9d8f8a', '#d8cbc4'], spots: ['#7a6c66', '#e8ddd6'] },
+    'Tritão': { style: 'cantaloupe', base: ['#8d7d78', '#c9b8b2'], spots: ['#a89590', '#e2d6d0'] },
     'Nereida': { style: 'rocky', base: ['#55514a', '#8a847a'], spots: ['#3a3732', '#a6a096'] },
     'Proteu': { style: 'rocky', base: ['#3c3a36', '#6b675f'], spots: ['#272522', '#858076'] },
     'Fobos': { style: 'rocky', base: ['#4c433a', '#8b7c6c'], spots: ['#6c5d4d', '#a99a86', '#332d27'] },
@@ -942,7 +942,8 @@
         const nx = (x / W) * 10;
         const large = moonFbm(nx, ny, 10, seed, 3);
         const fine = moonNoise(nx * 6, ny * 6, 60, seed + 31);
-        const t = clamp(0.12 + large * 0.95 + (fine - 0.5) * 0.18, 0, 1);
+        const micro = moonNoise(nx * 14, ny * 14, 140, seed + 71);
+        const t = clamp(0.12 + large * 0.95 + (fine - 0.5) * 0.18 + (micro - 0.5) * 0.07, 0, 1);
         const i = (y * W + x) * 4;
         pixels[i] = c0[0] + (c1[0] - c0[0]) * t;
         pixels[i + 1] = c0[1] + (c1[1] - c0[1]) * t;
@@ -1008,6 +1009,20 @@
             ctx.arc(cx, y, radius * 0.16, 0, Math.PI * 2);
             ctx.fill();
           }
+
+          // raios de ejecta nas crateras maiores
+          if (offset === 0 && radius > 8 * S) {
+            ctx.strokeStyle = 'rgba(255,250,240,0.09)';
+            for (let k = 0; k < 7; k++) {
+              const angle = rand() * Math.PI * 2;
+              const length = radius * (1.6 + rand() * 2.6);
+              ctx.lineWidth = Math.max(0.5, radius * 0.05);
+              ctx.beginPath();
+              ctx.moveTo(cx + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+              ctx.lineTo(cx + Math.cos(angle) * length, y + Math.sin(angle) * length);
+              ctx.stroke();
+            }
+          }
         }
       };
 
@@ -1020,6 +1035,26 @@
       }
       if (name === 'Fobos') {
         crater(W * 0.4, H * 0.5, 95 * S); // cratera Stickney
+      }
+      if (name === 'Mimas') {
+        crater(W * 0.62, H * 0.44, 105 * S); // cratera Herschel
+      }
+
+      // cristas e escarpas
+      for (let i = 0; i < 12; i++) {
+        let x = rand() * W;
+        let y = rand() * H;
+        ctx.strokeStyle = rand() < 0.5 ? 'rgba(255,250,240,0.06)' : 'rgba(20,18,16,0.08)';
+        ctx.lineWidth = Math.max(1, (1 + rand() * 3) * S);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        const steps = 8 + Math.floor(rand() * 10);
+        for (let s = 0; s < steps; s++) {
+          x += (rand() - 0.5) * 70 * S;
+          y += (rand() - 0.5) * 40 * S;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
       }
     }
 
@@ -1074,6 +1109,48 @@
       }
     }
 
+    // 5b. terreno "cantaloupe" (Tritão)
+    if (look.style === 'cantaloupe') {
+      for (let i = 0; i < 280; i++) {
+        const x = rand() * W;
+        const y = rand() * H;
+        const radius = (6 + rand() * 22) * S;
+        softSpot(x, y, radius, pick(), 0.12 + rand() * 0.16, 0.8);
+        ctx.strokeStyle = 'rgba(255,250,240,0.08)';
+        ctx.lineWidth = Math.max(0.4, S);
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 0.8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // 5c. superfície esponjosa (Hipérion)
+    if (look.style === 'spongy') {
+      for (let i = 0; i < 170; i++) {
+        const x = rand() * W;
+        const y = rand() * H;
+        const radius = (4 + rand() * 18) * S;
+        ctx.fillStyle = 'rgba(40,30,18,0.35)';
+        ctx.beginPath(); ctx.ellipse(x, y, radius, radius * 0.7, rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,230,190,0.12)';
+        ctx.beginPath(); ctx.ellipse(x - radius * 0.2, y - radius * 0.2, radius * 0.7, radius * 0.5, rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 5d. riscas de tigre no polo sul de Encélado
+    if (name === 'Encélado') {
+      for (let i = 0; i < 4; i++) {
+        ctx.strokeStyle = 'rgba(130,168,196,0.55)';
+        ctx.lineWidth = (2 + rand() * 2) * S;
+        ctx.beginPath();
+        for (let x = W * 0.28; x <= W * 0.72; x += 6 * S) {
+          const y = H * 0.86 + i * 10 * S + Math.sin(x * 0.02 + i) * 4 * S;
+          if (x === W * 0.28) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
     // 6. atmosfera espessa (Titã)
     if (look.style === 'haze') {
       for (let i = 0; i < 45; i++) {
@@ -1123,11 +1200,12 @@
     const key = name + ':' + (quality || 'hi');
     if (moonTextureCache.has(key)) return moonTextureCache.get(key);
     let texture;
-    const uri = name === 'Lua' && window.SOLAR_TEXTURES && window.SOLAR_TEXTURES.lua;
+    const mapaReal = window.MOON_TEXTURES && window.MOON_TEXTURES[name];
+    const uri = mapaReal || (name === 'Lua' && window.SOLAR_TEXTURES && window.SOLAR_TEXTURES.lua);
     if (uri) {
       texture = new THREE.TextureLoader().load(uri);
     } else {
-      texture = new THREE.CanvasTexture(makeMoonCanvas(name, quality === 'lo' ? 256 : 1024));
+      texture = new THREE.CanvasTexture(makeMoonCanvas(name, quality === 'lo' ? 256 : 1536));
       texture.wrapS = THREE.RepeatWrapping;
     }
     texture.encoding = THREE.sRGBEncoding;
@@ -1498,7 +1576,12 @@
     $('#moon-view-note').textContent = name === 'Lua' ? 'Textura real da Lua' : 'Superfície ilustrativa';
 
     planetMesh.geometry = isIrregularMoon(name) ? getMoonGeometry(name) : sphereGeometry;
-    planetMesh.material.map = getMoonTexture(name, 'hi');
+    const moonTexture = getMoonTexture(name, 'hi');
+    const moonLook = MOON_LOOKS[name];
+    const semRelevo = moonLook && moonLook.style === 'haze';
+    planetMesh.material.map = moonTexture;
+    planetMesh.material.bumpMap = semRelevo ? null : moonTexture;
+    planetMesh.material.bumpScale = semRelevo ? 0 : 0.025;
     planetMesh.material.needsUpdate = true;
     planetGroup.rotation.z = 0;
     ringMesh.visible = false;
@@ -1709,6 +1792,8 @@
     if (!planetMesh) return;
     if (sphereGeometry) planetMesh.geometry = sphereGeometry;
     planetMesh.material.map = getTexture(planet);
+    planetMesh.material.bumpMap = null;
+    planetMesh.material.bumpScale = 0;
     planetMesh.material.needsUpdate = true;
     targetScale = planet.scale;
     spinSpeed = planet.spin;
@@ -1771,6 +1856,13 @@
     get moons() { return moonsOf(currentPlanet); },
     get moonView() { return moonViewName; },
     get ring() { return ringIndex; },
+    get ring3D() {
+      return {
+        anelIsolado: ringDetailMesh ? ringDetailMesh.visible : null,
+        sistemaCompleto: ringMesh ? ringMesh.visible : null,
+        luas: moonGroup ? moonGroup.visible : null
+      };
+    },
     get moons3D() {
       if (!moonGroup || !camera) return [];
       const vec = new THREE.Vector3();
