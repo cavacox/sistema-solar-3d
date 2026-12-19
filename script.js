@@ -407,6 +407,12 @@
   let selectedMoonName = null;
   let moonViewName = null;
 
+  // Objetos globais para nuvens e atmosfera (acessíveis por update3D e animate)
+  const cloudMeshes = {};
+  const atmosphereMeshes = {};
+  let currentCloudMesh = null;
+  let currentAtmMesh = null;
+
   function pulse(el) {
     el.classList.remove('swap');
     void el.offsetWidth;
@@ -541,7 +547,7 @@
   /* ---- anéis ---- */
 
   function renderRings(planet) {
-    const rings = RINGS[planet.id] || [];
+    const rings = RING_DETAILS[planet.id] || [];
     $('#rings-planet').textContent = planet.name;
     $('#rings-count').textContent = rings.length;
     ringIndex = -1; // -1 = todos os anéis
@@ -575,7 +581,7 @@
   }
 
   function updateRingView(planet) {
-    const rings = RINGS[planet.id] || [];
+    const rings = RING_DETAILS[planet.id] || [];
     const nameEl = $('#ring-name');
     const noteEl = $('#ring-note');
     const prev = $('#ring-prev');
@@ -1565,6 +1571,21 @@
       planetMesh.rotation.y += spinSpeed * dt;
     }
 
+    // Rotaciona nuvens independentemente
+    if (currentCloudMesh) {
+      const atm = PLANET_ATMOSPHERE[currentPlanet.id];
+      if (atm && atm.hasAtmosphere) {
+        currentCloudMesh.rotation.y += atm.cloudSpeed * dt;
+      }
+    }
+
+    // Atualiza view vector da atmosfera para fresnel
+    if (currentAtmMesh) {
+      const viewDir = new THREE.Vector3();
+      camera.getWorldDirection(viewDir);
+      currentAtmMesh.material.uniforms.viewVector.value.copy(viewDir).negate();
+    }
+
     if (moonGroup) {
       moonGroup.children.forEach((moon) => {
         const d = moon.userData;
@@ -1692,8 +1713,64 @@
     neptuno: '#93a6cc'
   };
 
+  // Dados detalhados dos anéis com texturas reais
+  const RING_DETAILS = {
+    saturno: [
+      { name: 'Anel D', inner: 1.11, outer: 1.18, color: '#c8c0b8', opacity: 0.15, note: 'O mais interior, muito ténue e poeirento.' },
+      { name: 'Anel C', inner: 1.18, outer: 1.32, color: '#d4ccc0', opacity: 0.35, note: 'Anel crepe, ténue mas visível.' },
+      { name: 'Anel B', inner: 1.32, outer: 1.48, color: '#e8e0d0', opacity: 0.95, note: 'O mais largo e brilhante, 95% da massa dos anéis.' },
+      { name: 'Divisão de Cassini', inner: 1.48, outer: 1.51, color: '#2a2520', opacity: 0.05, note: 'Grande fenda de 4.800 km entre B e A.' },
+      { name: 'Anel A', inner: 1.51, outer: 1.63, color: '#e0d8c8', opacity: 0.85, note: 'Contém a Divisão de Encke e estrutura de ondas.' },
+      { name: 'Anel F', inner: 1.67, outer: 1.69, color: '#d8d0c0', opacity: 0.6, note: 'Estreito, trançado, pastoreado por Prometeu e Pandora.' },
+      { name: 'Anel G', inner: 1.73, outer: 1.77, color: '#b8b0a0', opacity: 0.12, note: 'Anel ténue de poeira fina.' },
+      { name: 'Anel E', inner: 1.80, outer: 1.90, color: '#a8a0a0', opacity: 0.06, note: 'O mais exterior, muito largo e difuso, alimentado por Encélado.' }
+    ],
+    jupiter: [
+      { name: 'Halo', inner: 1.05, outer: 1.12, color: '#a8a0a0', opacity: 0.08, note: 'Anel interior muito ténue de poeira fina.' },
+      { name: 'Anel Principal', inner: 1.12, outer: 1.18, color: '#c8c0b8', opacity: 0.4, note: 'O mais brilhante, partículas de ~10 μm.' },
+      { name: 'Gossamer Amalteia', inner: 1.18, outer: 1.35, color: '#b8b0a8', opacity: 0.12, note: 'Anel exterior ténue ligado a Amalteia.' },
+      { name: 'Gossamer Tebe', inner: 1.35, outer: 1.42, color: '#b0a8a0', opacity: 0.08, note: 'O mais exterior, muito ténue.' }
+    ],
+    urano: [
+      { name: 'Anel 6', inner: 1.08, outer: 1.10, color: '#4a4540', opacity: 0.15, note: 'Anel interior muito escuro.' },
+      { name: 'Anel 5', inner: 1.10, outer: 1.12, color: '#4a4540', opacity: 0.15, note: 'Anel muito estreito e escuro.' },
+      { name: 'Anel 4', inner: 1.12, outer: 1.14, color: '#4a4540', opacity: 0.18, note: 'Anel estreito e escuro.' },
+      { name: 'Anel α', inner: 1.14, outer: 1.16, color: '#504a45', opacity: 0.25, note: 'Anel estreito e mais brilhante.' },
+      { name: 'Anel β', inner: 1.16, outer: 1.18, color: '#504a45', opacity: 0.25, note: 'Anel estreito e escuro.' },
+      { name: 'Anel η', inner: 1.18, outer: 1.20, color: '#4a4540', opacity: 0.18, note: 'Anel estreito.' },
+      { name: 'Anel γ', inner: 1.20, outer: 1.22, color: '#4a4540', opacity: 0.15, note: 'Anel estreito.' },
+      { name: 'Anel δ', inner: 1.22, outer: 1.24, color: '#4a4540', opacity: 0.15, note: 'Anel estreito.' },
+      { name: 'Anel λ', inner: 1.24, outer: 1.26, color: '#4a4540', opacity: 0.12, note: 'Anel muito ténue.' },
+      { name: 'Anel ε', inner: 1.26, outer: 1.28, color: '#58524a', opacity: 0.35, note: 'O mais brilhante e largo de Úrano.' },
+      { name: 'Anel ν', inner: 1.28, outer: 1.30, color: '#4a4540', opacity: 0.12, note: 'Anel ténue exterior.' },
+      { name: 'Anel μ', inner: 1.30, outer: 1.32, color: '#4a4540', opacity: 0.1, note: 'O mais exterior conhecido.' }
+    ],
+    neptuno: [
+      { name: 'Galle', inner: 1.08, outer: 1.12, color: '#3a4550', opacity: 0.15, note: 'Anel interior largo e ténue.' },
+      { name: 'Le Verrier', inner: 1.12, outer: 1.14, color: '#404855', opacity: 0.18, note: 'Anel estreito com arcos brilhantes.' },
+      { name: 'Lassell', inner: 1.14, outer: 1.18, color: '#384250', opacity: 0.12, note: 'Anel estreito com estrutura em arcos.' },
+      { name: 'Arago', inner: 1.18, outer: 1.20, color: '#3a4550', opacity: 0.1, note: 'Anel muito ténue de poeira.' },
+      { name: 'Adams', inner: 1.20, outer: 1.22, color: '#454d58', opacity: 0.35, note: 'O mais marcante, com arcos: Liberté, Égalité, Fraternité.' }
+    ]
+  };
+
+  // Configurações de atmosfera e nuvens por planeta
+  const PLANET_ATMOSPHERE = {
+    mercurio: { hasAtmosphere: false, cloudOpacity: 0 },
+    venus: { hasAtmosphere: true, cloudOpacity: 0.85, cloudColor: '#f5f0e8', cloudScale: 1.015, cloudSpeed: 0.002 },
+    terra: { hasAtmosphere: true, cloudOpacity: 0.45, cloudColor: '#ffffff', cloudScale: 1.02, cloudSpeed: 0.005 },
+    marte: { hasAtmosphere: true, cloudOpacity: 0.15, cloudColor: '#f5f0e0', cloudScale: 1.012, cloudSpeed: 0.003 },
+    jupiter: { hasAtmosphere: true, cloudOpacity: 0.95, cloudColor: '#f5e8d0', cloudScale: 1.008, cloudSpeed: 0.008 },
+    saturno: { hasAtmosphere: true, cloudOpacity: 0.9, cloudColor: '#f0e5d0', cloudScale: 1.006, cloudSpeed: 0.006 },
+    urano: { hasAtmosphere: true, cloudOpacity: 0.7, cloudColor: '#c8e8f0', cloudScale: 1.008, cloudSpeed: 0.004 },
+    neptuno: { hasAtmosphere: true, cloudOpacity: 0.85, cloudColor: '#8fa8d0', cloudScale: 1.007, cloudSpeed: 0.01 }
+  };
+
+  // Função mantida para compatibilidade, mas agora usa dados diretos do RING_DETAILS
   function ringRadii(planet, ring, index, total) {
-    if (ring.radii) return ring.radii;
+    if (ring.inner !== undefined && ring.outer !== undefined) {
+      return [ring.inner, ring.outer, ring.opacity || 0.22];
+    }
     const start = 1.12;
     const end = 1.42;
     const step = (end - start) / Math.max(1, total);
@@ -1712,17 +1789,185 @@
     const outerPx = size / 2 - 2;
     const innerPx = outerPx * (inner / outer);
 
-    for (let r = innerPx; r < outerPx; r += 0.6) {
-      const t = (r - innerPx) / (outerPx - innerPx);
-      let a = alpha * (0.55 + 0.45 * Math.abs(Math.sin(t * Math.PI * 7 + 0.7)) * (0.6 + 0.4 * Math.sin(t * 33)));
-      if (t < 0.05) a *= t / 0.05;
-      if (t > 0.95) a *= (1 - t) / 0.05;
-      ctx.strokeStyle = hexToRgba(color, a);
-      ctx.lineWidth = 1.2;
+    for (let rad = innerPx; rad < outerPx; rad += 0.5) {
+      const t = (rad - innerPx) / (outerPx - innerPx);
+      // Variação de brilho ao longo do anel
+      let a = alpha * (0.4 + 0.6 * Math.abs(Math.sin(t * Math.PI * 8 + 0.5)) * (0.5 + 0.5 * Math.sin(t * Math.PI * 23)));
+      // Divisão de Cassini e outras fendas
+      if (t > 0.52 && t < 0.58) a *= 0.03; // Cassini
+      if (t > 0.72 && t < 0.74) a *= 0.15; // Encke
+      if (t > 0.88 && t < 0.90) a *= 0.2;  // Keeler
+      if (t < 0.03) a *= t / 0.03;
+      if (t > 0.97) a *= (1 - t) / 0.03;
+      
+      const baseColor = parseInt(color.slice(1), 16);
+      const r = (baseColor >> 16) & 255;
+      const g = (baseColor >> 8) & 255;
+      const b = baseColor & 255;
+      
+      // Variação sutil de cor
+      const cr = Math.min(255, r + Math.round(20 * Math.sin(t * Math.PI * 11)));
+      const cg = Math.min(255, g + Math.round(15 * Math.sin(t * Math.PI * 13)));
+      const cb = Math.min(255, b + Math.round(10 * Math.sin(t * Math.PI * 17)));
+      
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},${a})`;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
       ctx.stroke();
     }
+    return canvas;
+  }
+
+  // Gera normal map a partir de height map (canvas)
+  function generateNormalMap(heightCanvas, strength = 1.0) {
+    const W = heightCanvas.width;
+    const H = heightCanvas.height;
+    const ctx = heightCanvas.getContext('2d');
+    const imgData = ctx.getImageData(0, 0, W, H);
+    const data = imgData.data;
+    const normalCanvas = document.createElement('canvas');
+    normalCanvas.width = W;
+    normalCanvas.height = H;
+    const nctx = normalCanvas.getContext('2d');
+    const nData = nctx.createImageData(W, H);
+    const nPixels = nData.data;
+
+    const getHeight = (x, y) => {
+      const xi = Math.max(0, Math.min(W - 1, x));
+      const yi = Math.max(0, Math.min(H - 1, y));
+      const i = (yi * W + xi) * 4;
+      return (data[i] + data[i + 1] + data[i + 2]) / (3 * 255);
+    };
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const hL = getHeight(x - 1, y);
+        const hR = getHeight(x + 1, y);
+        const hU = getHeight(x, y - 1);
+        const hD = getHeight(x, y + 1);
+
+        const dx = (hR - hL) * strength;
+        const dy = (hD - hU) * strength;
+        const dz = 1.0;
+
+        const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const nx = (dx / len) * 0.5 + 0.5;
+        const ny = (dy / len) * 0.5 + 0.5;
+        const nz = (dz / len) * 0.5 + 0.5;
+
+        const i = (y * W + x) * 4;
+        nPixels[i] = nx * 255;
+        nPixels[i + 1] = ny * 255;
+        nPixels[i + 2] = nz * 255;
+        nPixels[i + 3] = 255;
+      }
+    }
+    nctx.putImageData(nData, 0, 0);
+    return normalCanvas;
+  }
+
+  // Gera specular/roughness map
+  function generateSpecularMap(heightCanvas) {
+    const W = heightCanvas.width;
+    const H = heightCanvas.height;
+    const ctx = heightCanvas.getContext('2d');
+    const imgData = ctx.getImageData(0, 0, W, H);
+    const data = imgData.data;
+    const specCanvas = document.createElement('canvas');
+    specCanvas.width = W;
+    specCanvas.height = H;
+    const sctx = specCanvas.getContext('2d');
+    const sData = sctx.createImageData(W, H);
+    const sPixels = sData.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const h = (data[i] + data[i + 1] + data[i + 2]) / (3 * 255);
+      // Áreas mais claras (mais altas) = mais especular/menos rough
+      const specular = 0.3 + h * 0.4;
+      const roughness = 0.9 - h * 0.5;
+      const metalness = h * 0.1;
+
+      const idx = (i / 4) * 4;
+      sPixels[idx] = roughness * 255;      // R = roughness
+      sPixels[idx + 1] = metalness * 255;  // G = metalness
+      sPixels[idx + 2] = specular * 255;   // B = specular
+      sPixels[idx + 3] = 255;
+    }
+    const sc = specCanvas.getContext('2d');
+    sc.putImageData(sData, 0, 0);
+    return specCanvas;
+  }
+
+  // Gera camada de nuvens atmosféricas
+  function makeCloudCanvas(planet, width) {
+    const W = width || 2048;
+    const H = Math.round(W / 2);
+    const S = W / 2048;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const rand = mulberry32(hashString('nuvens-' + planet.id));
+
+    const atm = PLANET_ATMOSPHERE[planet.id];
+    if (!atm || !atm.hasAtmosphere) return canvas;
+
+    // Base transparente
+    ctx.fillStyle = 'rgba(0,0,0,0)';
+    ctx.fillRect(0, 0, W, H);
+
+    const cloudColor = atm.cloudColor;
+    const opacity = atm.cloudOpacity;
+
+    // Método eficiente: blobs de nuvem com ruído
+    const parseColor = (hex) => {
+      const r = parseInt(hex.slice(1,3),16);
+      const g = parseInt(hex.slice(3,5),16);
+      const b = parseInt(hex.slice(5,7),16);
+      return {r,g,b};
+    };
+    const baseColor = parseColor(cloudColor);
+
+    // Camadas de nuvens grandes
+    ctx.fillStyle = `rgba(${baseColor.r},${baseColor.g},${baseColor.b},${opacity * 0.4})`;
+    for (let i = 0; i < 80 * S; i++) {
+      const x = rand() * W;
+      const y = rand() * H;
+      const rx = (60 + rand() * 300) * S;
+      const ry = (30 + rand() * 120) * S;
+      ctx.globalAlpha = 0.25 + rand() * 0.35;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Camadas médias
+    ctx.fillStyle = `rgba(${baseColor.r},${baseColor.g},${baseColor.b},${opacity * 0.6})`;
+    for (let i = 0; i < 150 * S; i++) {
+      const x = rand() * W;
+      const y = rand() * H;
+      const rx = (20 + rand() * 150) * S;
+      const ry = (10 + rand() * 60) * S;
+      ctx.globalAlpha = 0.15 + rand() * 0.25;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Detalhes finos brilhantes
+    ctx.fillStyle = `rgba(255,255,255,${opacity * 0.3})`;
+    for (let i = 0; i < 80 * S; i++) {
+      const x = rand() * W;
+      const y = rand() * H;
+      const r = (5 + rand() * 40) * S;
+      ctx.globalAlpha = 0.08 + rand() * 0.15;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
     return canvas;
   }
 
@@ -1738,18 +1983,21 @@
   function showRingDetail(planet, ring) {
     if (!planetGroup || !renderer) return;
     clearRingDetail();
-    const rings = RINGS[planet.id] || [];
+    const rings = RING_DETAILS[planet.id] || [];
     const index = rings.indexOf(ring);
-    const radii = ringRadii(planet, ring, index, rings.length);
+    const inner = ring.inner;
+    const outer = ring.outer;
     const texture = new THREE.CanvasTexture(
-      makeRingBandCanvas(radii[0], radii[1], RING_COLORS[planet.id] || '#d8ccb0', radii[2])
+      makeRingBandCanvas(inner, outer, ring.color, ring.opacity)
     );
     texture.encoding = THREE.sRGBEncoding;
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
 
     ringDetailMesh = new THREE.Mesh(
-      new THREE.RingGeometry(radii[0], radii[1], 160, 1),
-      new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.RingGeometry(inner, outer, 200, 1),
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.95 })
     );
     ringDetailMesh.rotation.x = -Math.PI / 2;
     planetGroup.add(ringDetailMesh);
@@ -1860,6 +2108,67 @@
     glowSprite.scale.set(3.2, 3.2, 1);
     scene.add(glowSprite);
 
+    PLANETS.forEach((planet) => {
+      const atm = PLANET_ATMOSPHERE[planet.id];
+      if (atm && atm.hasAtmosphere) {
+        // Camada de nuvens
+        const cloudCanvas = makeCloudCanvas(planet, 2048);
+        const cloudTexture = new THREE.CanvasTexture(cloudCanvas);
+        cloudTexture.encoding = THREE.sRGBEncoding;
+        cloudTexture.wrapS = THREE.RepeatWrapping;
+        cloudTexture.wrapT = THREE.RepeatWrapping;
+
+        const cloudGeometry = new THREE.SphereGeometry(planet.scale * 1.02, 64, 64);
+        const cloudMaterial = new THREE.MeshStandardMaterial({
+          map: cloudTexture,
+          transparent: true,
+          opacity: atm.cloudOpacity,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.NormalBlending
+        });
+        const cloudMesh = new THREE.Mesh(cloudGeometry, cloudMaterial);
+        cloudMesh.userData = { planetId: planet.id, speed: atm.cloudSpeed, scale: atm.cloudScale };
+        planetGroup.add(cloudMesh);
+        cloudMeshes[planet.id] = cloudMesh;
+
+        // Atmosfera (fresnel glow)
+        const atmGeometry = new THREE.SphereGeometry(planet.scale * 1.035, 48, 48);
+        const atmMaterial = new THREE.ShaderMaterial({
+          uniforms: {
+            glowColor: { value: new THREE.Color(planet.color) },
+            viewVector: { value: new THREE.Vector3(0, 0, 1) }
+          },
+          vertexShader: `
+            varying vec3 vNormal;
+            varying vec3 vViewDir;
+            void main() {
+              vNormal = normalize(normalMatrix * normal);
+              vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+              vViewDir = normalize(-mvPosition.xyz);
+              gl_Position = projectionMatrix * mvPosition;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 glowColor;
+            varying vec3 vNormal;
+            varying vec3 vViewDir;
+            void main() {
+              float intensity = pow(1.0 - dot(vNormal, vViewDir), 2.5);
+              gl_FragColor = vec4(glowColor, intensity * 0.35);
+            }
+          `,
+          transparent: true,
+          side: THREE.BackSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const atmMesh = new THREE.Mesh(atmGeometry, atmMaterial);
+        planetGroup.add(atmMesh);
+        atmosphereMeshes[planet.id] = atmMesh;
+      }
+    });
+
     // pré-carrega as texturas reais
     PLANETS.forEach((planet) => getTexture(planet));
 
@@ -1877,10 +2186,38 @@
   function update3D(planet) {
     if (!planetMesh) return;
     if (sphereGeometry) planetMesh.geometry = sphereGeometry;
+
+    // Textura base
     planetMesh.material.map = getTexture(planet);
-    planetMesh.material.bumpMap = null;
-    planetMesh.material.bumpScale = 0;
+    
+    // Normal map e specular map para texturas procedurais
+    const uri = window.SOLAR_TEXTURES && window.SOLAR_TEXTURES[planet.id];
+    if (!uri) {
+      const heightCanvas = makePlanetCanvas(planet);
+      const normalCanvas = generateNormalMap(heightCanvas, 0.8);
+      const specCanvas = generateSpecularMap(heightCanvas);
+      
+      const normalTexture = new THREE.CanvasTexture(normalCanvas);
+      normalTexture.encoding = THREE.sRGBEncoding;
+      normalTexture.wrapS = THREE.RepeatWrapping;
+      normalTexture.wrapT = THREE.RepeatWrapping;
+      
+      const specTexture = new THREE.CanvasTexture(specCanvas);
+      specTexture.encoding = THREE.sRGBEncoding;
+      specTexture.wrapS = THREE.RepeatWrapping;
+      specTexture.wrapT = THREE.RepeatWrapping;
+      
+      planetMesh.material.normalMap = normalTexture;
+      planetMesh.material.normalScale = new THREE.Vector2(0.8, 0.8);
+      planetMesh.material.roughnessMap = specTexture;
+      planetMesh.material.metalnessMap = specTexture;
+    } else {
+      planetMesh.material.normalMap = null;
+      planetMesh.material.roughnessMap = null;
+      planetMesh.material.metalnessMap = null;
+    }
     planetMesh.material.needsUpdate = true;
+
     targetScale = planet.scale;
     spinSpeed = planet.spin;
     planetGroup.rotation.z = planet.tilt * Math.PI / 180;
@@ -1890,6 +2227,24 @@
     glowSprite.material.color.set(planet.color);
     glowSprite.scale.set(3.2 * planet.scale, 3.2 * planet.scale, 1);
     if (moonGroup) moonGroup.visible = !isolado;
+
+    // Gerencia nuvens e atmosfera
+    Object.values(cloudMeshes).forEach(m => m.visible = false);
+    Object.values(atmosphereMeshes).forEach(m => m.visible = false);
+    
+    const atm = PLANET_ATMOSPHERE[planet.id];
+    if (atm && atm.hasAtmosphere) {
+      if (cloudMeshes[planet.id]) {
+        cloudMeshes[planet.id].visible = true;
+        cloudMeshes[planet.id].scale.setScalar(atm.cloudScale);
+        currentCloudMesh = cloudMeshes[planet.id];
+      }
+      if (atmosphereMeshes[planet.id]) {
+        atmosphereMeshes[planet.id].visible = true;
+        currentAtmMesh = atmosphereMeshes[planet.id];
+      }
+    }
+
     buildMoons(planet);
   }
 
